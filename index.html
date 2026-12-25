@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open UI Generator has moved</title>
+<link rel="canonical" href="https://openuigenerator.app/">
+<meta name="robots" content="noindex, follow">
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f3f3f1; color: #1b1b1f; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 460px; padding: 32px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { margin: 0 0 14px; color: #5f5f68; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+  button, a.btn { font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 8px; border: 1px solid #1b1b1f; background: #fff; color: #1b1b1f; cursor: pointer; text-decoration: none; }
+  button.primary { background: #1b1b1f; color: #fff; }
+  button:focus-visible, a.btn:focus-visible { outline: 2px solid #2b62f0; outline-offset: 2px; }
+  #done { color: #1f7a3d; }
+</style>
+</head>
+<body>
+<main>
+  <noscript>
+    <h1>Open UI Generator has moved</h1>
+    <p>The new address is <a href="https://openuigenerator.app/">openuigenerator.app</a>.</p>
+  </noscript>
+  <div id="box" hidden>
+    <h1 id="t"></h1>
+    <p id="p1"></p>
+    <p id="p2"></p>
+    <p id="done" role="status" hidden></p>
+    <div class="row">
+      <button type="button" class="primary" id="save"></button>
+      <a class="btn" id="go" href="https://openuigenerator.app/"></a>
+    </div>
+  </div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var NEW = "https://openuigenerator.app/";
+  var target = NEW + (location.hash || "");
+  var get = function (k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+  var keys = function (prefix) {
+    var out = [];
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(prefix) === 0) out.push(k.slice(prefix.length)); } } catch (e) { /* no storage */ }
+    return out;
+  };
+  // Work saved in this browser by the old page, in the format "Import configurations" reads
+  var collect = function () {
+    var objects = {}, names = keys("oui:cfg:");
+    keys("oui:zones:").forEach(function (k) { if (names.indexOf(k) < 0) names.push(k); });
+    names.forEach(function (k) {
+      if (!/^(applet|view):.+/.test(k)) return;
+      var cfg = get("oui:cfg:" + k), zAll = get("oui:zones:" + k) || {}, zones = {};
+      Object.keys(zAll).forEach(function (id) { if (typeof zAll[id] === "string" && zAll[id].trim()) zones[id] = zAll[id]; });
+      if ((!cfg || typeof cfg !== "object") && !Object.keys(zones).length) return;
+      objects[k] = { cfg: cfg && typeof cfg === "object" ? cfg : null, zones: zones };
+    });
+    var arr = function (k) { var x = get(k); return Array.isArray(x) ? x : []; };
+    return { app: "open-ui-generator", type: "config", v: 1, exported: new Date().toISOString(), sif: "", codeLang: get("oui:codeLang") === "en" ? "en" : "pt",
+      objects: objects, snippets: arr("oui:snippets"), templates: arr("oui:templates"), procs: arr("oui:procs") };
+  };
+  var data = collect(), n = Object.keys(data.objects).length, moved = false;
+  try { moved = localStorage.getItem("oui:moved") === "1"; } catch (e) { /* no storage */ }
+  // Nothing saved here (or already taken): go straight to the new address
+  if (!n || moved) { location.replace(target); return; }
+
+  var pt = /^pt/i.test(navigator.language || "");
+  var T = pt ? {
+    t: "O Open UI Generator mudou de endereço",
+    p1: "A app está agora em openuigenerator.app.",
+    p2: "Tens trabalho guardado neste browser (" + n + (n === 1 ? " objeto configurado" : " objetos configurados") + "). Fica preso a este endereço antigo: descarrega-o aqui e, no novo site, usa \u201cImportar configurações\u201d.",
+    save: "Descarregar o meu trabalho", go: "Ir para o novo endereço",
+    done: "Ficheiro descarregado. No novo site, abre o teu SIF e usa \u201cImportar configurações\u201d. Da próxima vez este endereço leva-te direto para lá."
+  } : {
+    t: "Open UI Generator has moved",
+    p1: "The app now lives at openuigenerator.app.",
+    p2: "You have work saved in this browser (" + n + (n === 1 ? " configured object" : " configured objects") + "). It stays tied to this old address: download it here and, on the new site, use \u201cImport configurations\u201d.",
+    save: "Download my work", go: "Go to the new address",
+    done: "File downloaded. On the new site, open your SIF and use \u201cImport configurations\u201d. Next time this address takes you straight there."
+  };
+  document.documentElement.lang = pt ? "pt" : "en";
+  document.title = T.t;
+  var $ = function (id) { return document.getElementById(id); };
+  $("t").textContent = T.t; $("p1").textContent = T.p1; $("p2").textContent = T.p2;
+  $("save").textContent = T.save; $("go").textContent = T.go; $("go").href = target;
+  $("box").hidden = false;
+  $("save").addEventListener("click", function () {
+    var blob = new Blob([JSON.stringify(collect(), null, 2)], { type: "application/json" });
+    var url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = "openui-config.json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    try { localStorage.setItem("oui:moved", "1"); } catch (e) { /* no storage */ }
+    $("done").textContent = T.done; $("done").hidden = false;
+  });
+})();
+</script>
+</body>
+</html>
